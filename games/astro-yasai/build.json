@@ -1,0 +1,128 @@
+{
+  "output": "ASTRO_YASAI_V070_SEED_BANK18_FIX.gbc",
+  "sources": [
+    "main.c",
+    "audio.c",
+    "audio_stop_runtime.c",
+    "audio_play_runtime.c",
+    "field_debug_runtime.c",
+    "sprites.c",
+    "battle_bank0_trim_runtime.c",
+    "main_support_runtime.c",
+    "main_field_actions_runtime.c",
+    "main_warp_runtime.c",
+    "enemy_tower_l_bank.c",
+    "dialogue.c",
+    "window_manager.c",
+    "jpfont.c",
+    "jp_backbuffer_runtime.c",
+    "misakiUTF16.c",
+    "messages_bank.c",
+    "messages_runtime.c",
+    "banked_graphics.c",
+    "cgb_fx_runtime.c",
+    "map_data_bank.c",
+    "map_data_runtime.c",
+    "font_data_bank.c",
+    "font_data_runtime.c",
+    "game_flags.c",
+    "inventory.c",
+    "ui_icons.c",
+    "menu_runtime.c",
+    "shop_runtime.c",
+    "save_runtime.c",
+    "save_bridge_runtime.c",
+    "field_map_render_runtime.c",
+    "peaceful_balanced_town_bgm.c",
+    "scenario_transition_tiles.c",
+    "world_biome_tiles_stub.c",
+    "field_overlay_runtime_stub.c",
+    "sunset_ruins_field_bgm_stub.c",
+    "sunset_strings_adventure_field_bgm_stub.c",
+    "deep_eerie_motif_dungeon_bgm_stub.c",
+    "astro_title_logo_bank.c",
+    "prologue_bg_bank_stub.c",
+    "slow_vast_sorrow_to_hope_prelude_bgm_stub.c",
+    "astro_app_runtime.c",
+    "astro_cross_runtime.c",
+    "astro_crop_runtime.c",
+    "astro_label_runtime.c",
+    "astro_seed_manage_runtime.c",
+    "actor_core_runtime.c",
+    "party_core_runtime.c",
+    "event_script_core_runtime.c",
+    "map_event_village_runtime.c",
+    "scenario_locations_village_stub.c",
+    "field_feature_village_runtime.c",
+    "scenario_interior_village.c",
+    "scenario_interior_flow_stub.c",
+    "scenario_dialogue_stub.c",
+    "scenario_rewards_stub.c",
+    "scenario_sidequests_stub.c",
+    "scenario_events_stub.c",
+    "revive_runtime_stub.c",
+    "audio_dragon_return_runtime_stub.c",
+    "dragon_wyrmheart_bgm_stub.c",
+    "heavy_metal_celtic_battle_bgm_stub.c",
+    "final_boss_balanced_pipe_organ_density_bgm_stub.c",
+    "battle_skill_runtime_stub.c",
+    "battle_reward_runtime_stub.c",
+    "battle_growth_runtime_stub.c",
+    "battle_text_stub.c",
+    "battle_entry_runtime_stub.c",
+    "battle_data_runtime_stub.c",
+    "battle_command_ui_runtime_stub.c",
+    "battle_status_ui_runtime_stub.c",
+    "battle_enemy_safe_runtime_stub.c",
+    "party_equipment_runtime_stub.c",
+    "equip_runtime_stub.c",
+    "common_ui_text_dict.c",
+    "item_metadata_minimal.c",
+    "party_item_runtime_stub.c",
+    "scenario_map_data_village_bank.c",
+    "scenario_map_runtime_village.c",
+    "itil_tower_stub.c",
+    "quest_stub.c",
+    "airship_runtime_stub.c",
+    "airship_skyward_bgm_stub.c",
+    "world_map_runtime_stub.c",
+    "world_chunk_runtime_stub.c",
+    "world_map_nav_runtime_stub.c"
+  ],
+  "compile_flags": [
+    "-msm83:gb"
+  ],
+  "link_flags": [
+    "-Wl-m",
+    "-Wl-j",
+    "-Wl-yt0x1B",
+    "-Wl-yo64",
+    "-Wl-ya1",
+    "-Wm-yC"
+  ],
+  "source_flags": {
+    "main.c": [
+      "-DBATTLE_RUNTIME_KIND=0",
+      "-DASTRO_APP_ENABLED=1",
+      "-Wf--opt-code-size"
+    ],
+    "save_runtime.c": [
+      "-DASTRO_SKIP_PROLOGUE=1"
+    ],
+    "field_map_render_runtime.c": [
+      "-Wf-DFIELD_WORLD_STREAMING=0"
+    ],
+    "astro_app_runtime.c": [
+      "-Wf--opt-code-size"
+    ],
+    "astro_cross_runtime.c": [
+      "-Wf--opt-code-size"
+    ],
+    "astro_label_runtime.c": [
+      "-Wf--opt-code-size"
+    ],
+    "astro_seed_manage_runtime.c": [
+      "-Wf--opt-code-size"
+    ]
+  }
+}
