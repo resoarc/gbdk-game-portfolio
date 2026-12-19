@@ -1,0 +1,224 @@
+#pragma bank 28
+
+#include <gb/gb.h>
+#include "world_map_runtime.h"
+#include "field_feature_runtime.h"
+#include "map_data.h"
+#include "airship_runtime.h"
+
+BANKREF(world_map_runtime_bank)
+
+/* rpg675: multi-world reservation.
+ * Surface      : 256x256 = 16x16 chunks
+ * Underground : 128x128 =  8x8 chunks
+ * Moon        :  64x64 =  4x4 chunks
+ * Only the active world's chunk dimensions are used for edge wrapping.
+ */
+UINT8 world_current_id = WORLD_ID_SURFACE;
+UINT8 world_chunk_x = 0u;
+UINT8 world_chunk_y = 0u;
+UINT8 world_chunk_w_public = WORLD_SURFACE_CHUNK_W;
+UINT8 world_chunk_h_public = WORLD_SURFACE_CHUNK_H;
+UINT8 world_tile_mask_x_public = 255u;
+UINT8 world_tile_mask_y_public = 255u;
+
+static const UINT8 world_surface_chunk_area_map[WORLD_SURFACE_CHUNK_H][WORLD_SURFACE_CHUNK_W] = {
+/* rpg673: 256x256 streamed overworld.
+     * 16x16 chunks x 16x16 chunks.  Existing AREA_FIELD remains at chunk 0,0.
+     * F chunks reuse the proven west field tile set, E chunks reuse the east/rugged field,
+     * and S chunks are ocean.  This gives a large FF4-style world without adding
+     * 256 unique 16x16 maps yet.
+     */
+    {AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA},
+    {AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD_EAST, AREA_FIELD, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD, AREA_FIELD, AREA_SEA},
+    {AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA},
+    {AREA_SEA, AREA_FIELD_EAST, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_SEA, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_FIELD, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA, AREA_SEA}
+};
+
+static const UINT8 world_underground_chunk_area_map[WORLD_UNDERGROUND_CHUNK_H][WORLD_UNDERGROUND_CHUNK_W] = {
+    {AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA, AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST},
+    {AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA},
+    {AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA},
+    {AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST},
+    {AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA, AREA_FIELD_EAST},
+    {AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST},
+    {AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA},
+    {AREA_SEA, AREA_SEA, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_FIELD_EAST, AREA_SEA, AREA_SEA}
+};
+
+static const UINT8 world_moon_chunk_area_map[WORLD_MOON_CHUNK_H][WORLD_MOON_CHUNK_W] = {
+    {AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_SEA},
+    {AREA_FIELD, AREA_FIELD, AREA_FIELD, AREA_FIELD},
+    {AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_FIELD},
+    {AREA_SEA, AREA_FIELD, AREA_FIELD, AREA_SEA}
+};
+
+static void world_apply_public_dims(void) {
+    if (world_current_id == WORLD_ID_UNDERGROUND) {
+        world_chunk_w_public = WORLD_UNDERGROUND_CHUNK_W;
+        world_chunk_h_public = WORLD_UNDERGROUND_CHUNK_H;
+        world_tile_mask_x_public = 127u;
+        world_tile_mask_y_public = 127u;
+    } else if (world_current_id == WORLD_ID_MOON) {
+        world_chunk_w_public = WORLD_MOON_CHUNK_W;
+        world_chunk_h_public = WORLD_MOON_CHUNK_H;
+        world_tile_mask_x_public = 63u;
+        world_tile_mask_y_public = 63u;
+    } else {
+        world_chunk_w_public = WORLD_SURFACE_CHUNK_W;
+        world_chunk_h_public = WORLD_SURFACE_CHUNK_H;
+        world_tile_mask_x_public = 255u;
+        world_tile_mask_y_public = 255u;
+    }
+}
+
+UINT8 world_map_runtime_is_chunked_area(UINT8 area) BANKED {
+    return (UINT8)(area == AREA_FIELD || area == AREA_FIELD_EAST || area == AREA_SEA);
+}
+
+static UINT8 world_map_chunk_area_at(UINT8 chunk_x, UINT8 chunk_y) {
+    if (chunk_x >= world_chunk_w_public || chunk_y >= world_chunk_h_public) return AREA_FIELD;
+    if (world_current_id == WORLD_ID_UNDERGROUND) {
+        return world_underground_chunk_area_map[chunk_y][chunk_x];
+    }
+    if (world_current_id == WORLD_ID_MOON) {
+        return world_moon_chunk_area_map[chunk_y][chunk_x];
+    }
+    return world_surface_chunk_area_map[chunk_y][chunk_x];
+}
+
+void world_map_runtime_reset(void) BANKED {
+    world_current_id = WORLD_ID_SURFACE;
+    world_apply_public_dims();
+    world_chunk_x = 0u;
+    world_chunk_y = 0u;
+}
+
+void world_map_runtime_set_default_chunk_for_area(UINT8 area) BANKED {
+    world_current_id = WORLD_ID_SURFACE;
+    world_apply_public_dims();
+    if (area == AREA_FIELD_EAST) {
+        world_chunk_x = 4u;
+        world_chunk_y = 2u;
+        return;
+    }
+    world_chunk_x = 0u;
+    world_chunk_y = 0u;
+}
+
+void world_map_runtime_set_world(UINT8 world_id) BANKED {
+    if (world_id >= WORLD_ID_COUNT) world_id = WORLD_ID_SURFACE;
+    world_current_id = world_id;
+    world_apply_public_dims();
+    if (world_chunk_x >= world_chunk_w_public) world_chunk_x = 0u;
+    if (world_chunk_y >= world_chunk_h_public) world_chunk_y = 0u;
+}
+
+UINT8 world_map_runtime_get_world(void) BANKED {
+    return world_current_id;
+}
+
+void world_map_runtime_set_chunk(UINT8 chunk_x, UINT8 chunk_y) BANKED {
+    if (chunk_x >= world_chunk_w_public) chunk_x = 0u;
+    if (chunk_y >= world_chunk_h_public) chunk_y = 0u;
+    world_chunk_x = chunk_x;
+    world_chunk_y = chunk_y;
+}
+
+UINT8 world_map_runtime_current_area(void) BANKED {
+    return world_map_chunk_area_at(world_chunk_x, world_chunk_y);
+}
+
+UINT8 world_map_runtime_area_at_world(UINT8 gx, UINT8 gy) BANKED {
+    gx = (UINT8)(gx & world_tile_mask_x_public);
+    gy = (UINT8)(gy & world_tile_mask_y_public);
+    return world_map_chunk_area_at((UINT8)(gx >> 4u), (UINT8)(gy >> 4u));
+}
+
+UINT8 world_map_runtime_try_edge_move(UINT8 current_area, UINT8 tx, UINT8 ty, UINT8 dir,
+                                     UINT8 *out_area, UINT8 *out_tx, UINT8 *out_ty) BANKED {
+    UINT8 from_chunk_x;
+    UINT8 from_chunk_y;
+
+    if (!world_map_runtime_is_chunked_area(current_area)) return WORLD_EDGE_NONE;
+
+    if (dir == 1u && ty != 0u) return WORLD_EDGE_NONE;
+    if (dir == 0u && ty < (WORLD_CHUNK_TILE_H - 1u)) return WORLD_EDGE_NONE;
+    if (dir == 2u && tx != 0u) return WORLD_EDGE_NONE;
+    if (dir == 3u && tx < (WORLD_CHUNK_TILE_W - 1u)) return WORLD_EDGE_NONE;
+
+    from_chunk_x = world_chunk_x;
+    from_chunk_y = world_chunk_y;
+
+    if (!world_map_runtime_try_cross_edge(current_area, tx, ty, dir, out_area, out_tx, out_ty)) {
+        return WORLD_EDGE_BLOCKED;
+    }
+
+    if (!airship_boarded_public && map_data_collision16_at(*out_area, *out_tx, *out_ty)) {
+        world_map_runtime_set_chunk(from_chunk_x, from_chunk_y);
+        return WORLD_EDGE_BLOCKED;
+    }
+
+    return WORLD_EDGE_CROSSED;
+}
+
+UINT8 world_map_runtime_try_cross_edge(UINT8 current_area, UINT8 tx, UINT8 ty, UINT8 dir,
+                                       UINT8 *out_area, UINT8 *out_tx, UINT8 *out_ty) BANKED {
+    UINT8 next_chunk_x;
+    UINT8 next_chunk_y;
+
+    if (!world_map_runtime_is_chunked_area(current_area)) return 0u;
+
+    next_chunk_x = world_chunk_x;
+    next_chunk_y = world_chunk_y;
+    *out_tx = tx;
+    *out_ty = ty;
+
+    switch (dir) {
+        case 0u:
+            next_chunk_y = (UINT8)(next_chunk_y + 1u);
+            if (next_chunk_y >= world_chunk_h_public) next_chunk_y = 0u;
+            *out_ty = 0u;
+            break;
+        case 1u:
+            next_chunk_y = (next_chunk_y == 0u) ? (UINT8)(world_chunk_h_public - 1u) : (UINT8)(next_chunk_y - 1u);
+            *out_ty = (WORLD_CHUNK_TILE_H - 1u);
+            break;
+        case 2u:
+            next_chunk_x = (next_chunk_x == 0u) ? (UINT8)(world_chunk_w_public - 1u) : (UINT8)(next_chunk_x - 1u);
+            *out_tx = (WORLD_CHUNK_TILE_W - 1u);
+            break;
+        case 3u:
+            next_chunk_x = (UINT8)(next_chunk_x + 1u);
+            if (next_chunk_x >= world_chunk_w_public) next_chunk_x = 0u;
+            *out_tx = 0u;
+            break;
+        default:
+            return 0u;
+    }
+
+    world_chunk_x = next_chunk_x;
+    world_chunk_y = next_chunk_y;
+    *out_area = world_map_chunk_area_at(world_chunk_x, world_chunk_y);
+    return 1u;
+}
+
+UINT8 world_map_runtime_world_tx(UINT8 local_tx) BANKED {
+    return (UINT8)(((world_chunk_x << 4u) + (local_tx & 0x0Fu)) & world_tile_mask_x_public);
+}
+
+UINT8 world_map_runtime_world_ty(UINT8 local_ty) BANKED {
+    return (UINT8)(((world_chunk_y << 4u) + (local_ty & 0x0Fu)) & world_tile_mask_y_public);
+}
